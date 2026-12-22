@@ -1,0 +1,199 @@
+\documentclass[10pt,letterpaper]{article}
+\usepackage[margin=.86in,top=.93in,bottom=.92in,headheight=15pt,headsep=17pt]{geometry}
+\usepackage{amsmath,graphicx,booktabs,microtype,xcolor,fancyhdr,caption,hyperref}
+\definecolor{ink}{HTML}{182C44}
+\definecolor{accent}{HTML}{006D63}
+\definecolor{muted}{HTML}{46566A}
+\hypersetup{colorlinks=true,urlcolor=accent,linkcolor=accent,pdftitle={Alien Repair: Reflection Symmetry in Fourier Image Regression},pdfauthor={Tanmay Sahu}}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\small\sffamily\color{muted}Alien Repair \quad / \quad Reflection symmetry in image regression}
+\fancyhead[R]{\small\sffamily Tanmay Sahu}
+\fancyfoot[L]{\footnotesize\sffamily\color{muted}NYU Tandon \quad / \quad CS-GY 6953 \quad / \quad Fall 2026}
+\fancyfoot[R]{\small\sffamily\thepage}
+\fancypagestyle{opening}{\fancyhead{}\renewcommand{\headrulewidth}{0pt}}
+\captionsetup{hypcap=false,font=small,labelfont=bf,justification=raggedright,singlelinecheck=false,skip=5pt}
+\setlength{\parindent}{0pt}\setlength{\parskip}{5pt}
+\renewcommand{\arraystretch}{1.18}
+\newcommand{\colstart}{\begin{minipage}[t]{.477\linewidth}\setlength{\parskip}{5pt}\vspace{0pt}}
+\newcommand{\colnext}{\end{minipage}\hfill\colstart}
+\newcommand{\colend}{\end{minipage}}
+\newcommand{\sect}[2]{\par{\large\sffamily\bfseries\color{ink}\textcolor{accent}{#1}\quad #2\par}\vspace{2pt}}
+\newcommand{\sub}[1]{\par\vspace{4pt}{\sffamily\bfseries\color{ink}#1\par}}
+\newcommand{\panel}[2]{\begin{minipage}[t]{.19\linewidth}\centering\includegraphics[width=\linewidth]{#1.png}\\[4pt]{\footnotesize\sffamily #2}\end{minipage}}
+\newcommand{\github}{https://github.com/7dracoder/alien-repair}
+\linespread{1.065}
+\begin{document}
+\thispagestyle{opening}
+\begin{center}
+{\sffamily\bfseries\color{ink}\fontsize{20}{24}\selectfont
+Alien Repair: When Does Reflection Symmetry\\
+Help Fourier Networks Recover Missing Pixels?\par}
+\vspace{7pt}
+{\large\bfseries Tanmay Sahu}\\[3pt]
+New York University, Tandon School of Engineering\\[4pt]
+{\small\sffamily\href{\github}{github.com/7dracoder/alien-repair}}
+\end{center}
+\vspace{7pt}
+\begin{center}
+\begin{minipage}{.92\linewidth}
+\centering\textbf{Abstract}\par\smallskip
+\raggedright\small
+A missing antenna may be predictable from its reflection, but a wink is defined by the difference between two eyes. This study asks when enforcing left--right symmetry helps an image regression network recover missing pixels. Each network fits one of three pixel-art designs from 25\% of its pixels. On symmetric images with random masks, Fourier features improved test peak signal-to-noise ratio by 1.49 dB over raw coordinates. Folding coordinates about the vertical axis added 2.48 dB. When masks hid mirrored pixels together, the latter gain fell to $-0.16$ dB. On winking images with random masks, folding barely changed the global score but nearly tripled error at asymmetric locations. These results separate the benefit of access to reflected observations from the cost of imposing an incorrect symmetry.
+\end{minipage}
+\end{center}
+\vspace{6pt}
+\panel{Bug10Input}{Observed 25\%}\hfill
+\panel{Bug10Raw}{Raw coordinates}\hfill
+\panel{Bug10Fourier1}{Fourier}\hfill
+\panel{Bug10Fold1}{Folded Fourier}\hfill
+\panel{Bug10Target}{Ground truth}
+\captionof{figure}{\textbf{Repairing a wink.} Bug, random mask, seed 11. Gray marks missing pixels. Folding spreads the right-hand stripe to the opposite side. All repairs retain observed colors. Both Fourier networks use bandwidth $s=1$.}
+\vspace{12pt}
+
+\colstart
+\sect{1}{Introduction}
+An image can be represented by a function that maps a pixel location to a color. Learning this function from sparse observations requires assumptions about which locations should share information. Nearby pixels often have similar colors. In a symmetric design, a distant pixel on the opposite side can be an even better guide.
+
+This project tests that idea by changing only the horizontal coordinate supplied to a network. Two interventions probe the mechanism. One removes access to the reflected twin of every test pixel. The other changes a small part of the image so that reflection gives the wrong answer.
+\colnext
+\sect{2}{Related work}
+Rahaman et al.\ [1] describe a spectral bias in which networks learn low frequencies more quickly than fine detail. Tancik et al.\ [2] show that sinusoidal input features can help coordinate networks fit high-frequency structure. A sprite with sharp boundaries offers a small-scale test of that finding.
+
+The extension here enforces symmetry before computing Fourier features. The hypothesis is that pooling reflected observations helps most when a visible twin exists. If the sides disagree, local error should rise even when the overall image still looks plausible.
+\colend
+\newpage
+\sect{3}{Method and experimental design}
+\panel{Bug00Target}{Bug}\hfill
+\panel{Bot00Target}{Bot}\hfill
+\panel{Ray00Target}{Ray}\hfill
+\panel{Bot10Target}{Winking Bot}\hfill
+\panel{Ray10Target}{Winking Ray}
+\captionof{figure}{\textbf{Controlled target variation.} Each symmetric design has a second version with a modified right eye and a coral stripe. The two versions of Bug appear in Figures 2 and 1, respectively.}
+\vspace{10pt}
+
+\colstart
+\sect{3.1}{Coordinate regression}
+Each of three original designs uses five colors on a $16\times16$ grid. Expanding each cell to a $3\times3$ block gives 2,304 RGB pixels. Each fit learns one image from scratch. The network maps centered coordinates $p=(x,y)\in[-0.5,0.5]^2$ to colors in $[0,1]^3$.
+
+\sub{Fourier features}
+Draw 32 independent vectors $b_j$ from a standard two-dimensional Gaussian. For each vector, form a pair of features at bandwidth $s$,
+\[
+ \gamma_j(p)=\big(\sin(2\pi s b_j^\top p),\cos(2\pi s b_j^\top p)\big).
+\]
+Concatenating these fixed pairs yields 64 inputs. Larger $s$ allows more rapid variation with position. The folded model instead encodes
+\[
+ F(x,y)=(|x|,y).
+\]
+Since $F(x,y)=F(-x,y)$, both locations receive identical predictions for every choice of weights.
+
+\sub{Baselines and architecture}
+The raw baseline repeats $(x,y)$ 32 times. This preserves linear expressivity and matches the input width, although feature scale and effective optimization can still differ. All networks use two 64-unit ReLU layers and three sigmoid outputs, for 8,515 trainable parameters.
+
+A nearest-neighbor baseline copies the closest observed color in Euclidean coordinate space. Ties follow training order. Both the raw and lookup baselines also run with folded coordinates to isolate the effect of symmetry.
+\colnext
+\sect{3.2}{Evaluation protocol}
+Each image has 576 training, 288 validation and 1,440 test pixels. Random masks shuffle individual locations. Paired masks shuffle 1,152 reflection pairs, keeping both members in the same split. Both masks reveal 25\% of the image.
+
+\includegraphics[width=.48\linewidth]{Bot00Input.png}\hfill
+\includegraphics[width=.48\linewidth]{Bot01Input.png}
+\captionof{figure}{\textbf{Masks for Bot, seed 11.} Random (left) and paired (right). Pairing leaves exactly 288 distinct folded training positions.}
+
+\sub{Optimization and controls}
+Adam minimizes full-batch RGB mean squared error (MSE) for 500 steps at a learning rate of 0.003. Validation MSE selects among checkpoints taken every 25 steps. The study uses seeds 11, 22, 33, 44 and 55. Matching masks, initial weights and projection draws across methods makes each comparison paired. An Apple M4 CPU ran 390 neural fits and 120 lookup evaluations.
+
+\sub{Scoring}
+For colors scaled to unit range, test PSNR is $-10\log_{10}(\mathrm{MSE})$ in decibels. Higher is better. Scores average the three designs within each seed, then report the mean and sample standard deviation over seeds. Gains use paired differences before averaging. These spreads describe run variation on fixed designs.
+\colend
+\newpage
+\sect{4}{Results}
+\sub{4.1\quad Bandwidth determines whether Fourier features help}
+On symmetric images with random masks, the narrowest Fourier basis outperformed raw coordinates in all 15 image--seed comparisons. The mean gain was $1.49\pm0.20$ dB. This reproduces the direction of the original image regression result [2] at a smaller scale. The choice of bandwidth mattered. Increasing $s$ from 1 to 4 raised training PSNR from 25.84 to 32.04 dB while reducing test PSNR from 16.95 to 15.21 dB.
+\captionof{table}{\textbf{Bandwidth sweep.} Test PSNR in dB on symmetric images with random masks. The original runs used $s=4$. The best validation score for both encoders occurred at $s=1$, motivating the exploratory follow-up.}
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrr@{}}
+\toprule
+Coordinates & Raw input & $s=1$ & $s=4$ & $s=12$ \\
+\midrule
+\input{sweep.tex}
+\bottomrule
+\end{tabular*}
+\end{center}
+
+\vspace{6pt}\sub{4.2\quad Access to the opposite side changes the effect of folding}
+At $s=1$, folding improved reconstruction on every symmetric image with a random mask. It also outperformed folded nearest neighbor by $1.80\pm0.52$ dB. The improvement extends beyond exact matches. Among test pixels with no visible twin under random masking, folding reduced Fourier MSE from 0.0206 to 0.0149. Nearby reflected observations may therefore help even when direct copying is impossible.
+
+\captionof{table}{\textbf{Mask and target controls.} Mean test PSNR in dB. NN denotes nearest neighbor. The final two columns give the paired gain from folding the Fourier network at $s=1$ and the number of positive differences.}
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrrrrr@{}}
+\toprule
+Target, mask & NN & Folded NN & Fourier & Folded & Gain & Wins \\
+\midrule
+\input{scores.tex}
+\bottomrule
+\end{tabular*}
+\end{center}
+\vspace{7pt}
+\includegraphics[width=\linewidth]{gains.pdf}
+\captionof{figure}{\textbf{Variation across seeds.} Each point averages the three designs for one seed. Lines span the observed range. Points to the right of zero favor folding. Vertical offsets separate nearby points.}
+\vspace{5pt}
+
+Pairing the mask removed the advantage on symmetric targets at $s=1$ and reduced the wins to two of 15. At $s=4$, a smaller gain of 0.46 dB remained. Pairing changes both twin visibility and the number of distinct folded positions, so the experiment cannot attribute the difference solely to direct copying.
+\newpage
+\sect{5}{Failure analysis and discussion}
+\panel{Ray10Input}{Observed 25\%}\hfill
+\panel{Ray10Fourier1}{Fourier}\hfill
+\panel{Ray10Fold1}{Folded Fourier}\hfill
+\panel{Ray10Target}{Ground truth}\hfill
+\panel{asym}{Asymmetric sites}
+\captionof{figure}{\textbf{Local failure on Ray.} Random mask, seed 11. The last panel marks both members of every pair with unequal target colors. These locations define the local diagnostic and are never used to choose a model.}
+\vspace{10pt}
+
+\colstart
+\sect{5.1}{The cost of a wink}
+A single prediction $z$ for two scalar values $a$ and $b$ has a lower bound on average squared error,
+\begin{equation}
+\min_z\frac{(a-z)^2+(b-z)^2}{2}=\frac{(a-b)^2}{4}.
+\end{equation}
+The optimum is their mean. This bound applies when both members are evaluated together. If only one is hidden, copying its observed twin can be still more costly.
+
+\sub{Local versus global error}
+On winking targets with random masks, folding changed global PSNR by just $-0.01$ dB. The difference was much larger when scoring only test sites with unequal reflected colors. Under paired masking, folding lost all 15 global comparisons.
+
+\captionof{table}{\textbf{Asymmetric sites only.} Mean test MSE at $s=1$. Lower is better.}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}
+\toprule
+Mask & Fourier & Folded & Ratio \\
+\midrule
+Random & 0.0310 & 0.0925 & $2.98\times$\\
+Paired & 0.0296 & 0.0769 & $2.60\times$\\
+\bottomrule
+\end{tabular*}
+
+\sub{Implication}
+Pixels that define an expression occupy little of the image. Gains elsewhere can offset substantial errors in those pixels. A global average alone would miss the change in the alien’s expression.
+\colnext
+\sect{5.2}{Choosing a model}
+An exploratory rule selects the lower validation MSE of the two Fourier networks at $s=1$. This preserves the gain on symmetric random masks and avoids most of the penalty on paired winking targets. It doubles training cost and reuses validation data for checkpoint and model selection.
+
+\captionof{table}{\textbf{Validation selection.} Folded choices out of 15 and selected test PSNR in dB.}
+{\small\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrr@{}}
+\toprule
+Target, mask & Folded & PSNR \\
+\midrule
+\input{selection.tex}
+\bottomrule
+\end{tabular*}}
+
+\sub{Limitations}
+Three designs share a large background and repeated blocks. The study measures interpolation within each design. It cannot establish transfer to unseen characters or natural photographs. A method that knew the block grid could exploit it directly.
+
+\sub{Conclusion}
+Hard reflection symmetry helped most when opposite pixels agreed and could fall in different splits. A follow-up could hide entire blocks on new designs and replace exact equality with a tunable penalty on reflected color differences.
+\colend
+\vspace{12pt}
+
+{\large\sffamily\bfseries\color{ink}References\par}
+{\small
+[1] N. Rahaman et al. \href{https://proceedings.mlr.press/v97/rahaman19a.html}{On the Spectral Bias of Neural Networks}. ICML, pp. 5301--5310, 2019.\par
+[2] M. Tancik et al. \href{https://proceedings.neurips.cc/paper/2020/hash/55053683268957697aa39fba6f231c68-Abstract.html}{Fourier Features Let Networks Learn High Frequency Functions in Low Dimensional Domains}. NeurIPS, vol. 33, 2020.\par}
+\end{document}
