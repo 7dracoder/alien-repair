@@ -32,7 +32,7 @@ New York University, Tandon School of Engineering\\[4pt]
 \begin{minipage}{.92\linewidth}
 \centering\textbf{Abstract}\par\smallskip
 \raggedright\small
-A missing antenna may be predictable from its reflection, but a wink is defined by the difference between two eyes. This study asks when enforcing left--right symmetry helps an image regression network recover missing pixels. Each network fits one of three pixel-art designs from 25\% of its pixels. On symmetric images with random masks, Fourier features improved test peak signal-to-noise ratio by 1.49 dB over raw coordinates. Folding coordinates about the vertical axis added 2.48 dB. When masks hid mirrored pixels together, the latter gain fell to $-0.16$ dB. On winking images with random masks, folding barely changed the global score but nearly tripled error at asymmetric locations. These results separate the benefit of access to reflected observations from the cost of imposing an incorrect symmetry.
+A missing antenna may be predictable from its reflection, but a wink is defined by the difference between two eyes. This study asks when enforcing left--right symmetry helps an image regression network recover missing pixels. The initial study fits three pixel-art designs using 25\% of each image. On symmetric images with random masks, Fourier features improved test peak signal-to-noise ratio by 1.49 dB over raw coordinates. Folding coordinates about the vertical axis added 2.48 dB. When masks hid mirrored pixels together, the latter gain fell to $-0.16$ dB. On winking images with random masks, folding barely changed the global score but nearly tripled error at asymmetric locations. Across 15 additional designs, a soft reflection penalty retained a 0.48 dB gain when one quarter of pixels differed from their reflections. Hard folding lost 0.32 dB under the same conditions.
 \end{minipage}
 \end{center}
 \vspace{6pt}
@@ -179,13 +179,72 @@ Target, mask & Folded & PSNR \\
 \end{tabular*}}
 
 \sub{Limitations}
-Three designs share a large background and repeated blocks. The study measures interpolation within each design. It cannot establish transfer to unseen characters or natural photographs. A method that knew the block grid could exploit it directly.
+The first three designs share a large background and repeated blocks. The study measures interpolation within each design. It cannot establish transfer to unseen characters or natural photographs. A method that knew the block grid could exploit it directly.
 
-\sub{Conclusion}
-Hard reflection symmetry helped most when opposite pixels agreed and could fall in different splits. A follow-up could hide entire blocks on new designs and replace exact equality with a tunable penalty on reflected color differences.
+\sub{An open question}
+The wink changes several features at once. Does hard symmetry fail as soon as the two sides differ, or only after enough cells change? The next experiment varies the edit count and tests a soft penalty alongside both existing networks.
 \colend
 \vspace{12pt}
 
+\newpage
+\sect{6}{Soft symmetry under increasing asymmetry}
+A hard fold assumes that every reflected pair agrees. A softer alternative penalizes disagreement while allowing the data to override the penalty. This follow-up asks how the two strategies compare as more target colors diverge. The penalty strength and bandwidth stay fixed throughout the sweep.
+
+\begin{center}
+\includegraphics[width=.67\linewidth]{gallery.png}
+\end{center}
+\captionof{figure}{\textbf{Fifteen additional designs before editing.} Columns show moths, rockets, crabs, jellyfish and owls. Rows vary parts such as wings, eyes, hull width and legs. Each design is fitted independently.}
+\vspace{8pt}
+
+\colstart
+\sect{6.1}{A softer constraint}
+Let $T$ be the visible locations, $R(x,y)=(-x,y)$ and $f$ the ordinary Fourier network at $s=1$. For each training location $p$, add the following term to its mean squared color error,
+\begin{equation}
+\frac{\lambda}{3}\left\|f(p)-f(Rp)\right\|_2^2,\qquad \lambda=0.25.
+\end{equation}
+The optimizer averages over $T$. Only the prediction at $Rp$ enters the penalty. No hidden color is supplied. The soft model evaluates twice as many locations per update. Parameter counts, Adam steps and checkpoint rules match the original experiment. Validation uses color error alone.
+
+\sub{Three matched conditions}
+Plain uses ordinary Fourier features. Soft adds the penalty above. Hard uses folded coordinates without a penalty. All three receive the same masks, initialization and basis draws.
+\colnext
+\sect{6.2}{Controlled edits}
+Within each design, randomly order the foreground cells on the right once. Recolor the first $k$ cells by cycling to the next foreground color in a fixed palette. The edit sets are nested. This preserves the silhouette while increasing the number of reflected pairs that disagree.
+
+Each cell covers nine pixels. Changing one cell produces 18 asymmetric sites because the diagnostic counts both sides. The fraction of affected sites is therefore $k/128$. The number of sites is controlled, although the RGB distance between old and new colors varies.
+
+\sub{Evaluation}
+Five edit counts, 15 designs, five seeds and three methods yield 1,125 new fits under random masks. Each seed averages all 15 designs. The sweep uses the earlier bandwidth choice and a single fixed penalty. Neither was tuned separately for any edit count.
+\colend
+\newpage
+\sect{7}{Where the symmetry advantage reverses}
+\captionof{table}{\textbf{Test PSNR and paired gains in dB.} Share counts asymmetric pixels. Gains over Plain show mean and sample standard deviation across five seeds, each averaging 15 designs.}
+\begin{center}\small
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}rrrrrrr@{}}
+\toprule
+Edits & Share & Plain & Soft & Hard & Soft gain & Hard gain \\
+\midrule
+\input{extended.tex}
+\bottomrule
+\end{tabular*}
+\end{center}
+
+Hard folding led on symmetric designs. Soft overtook Hard between four and eight edits. Hard fell below Plain between 16 and 32 edits. At 32 edits, Soft beat Plain on all 15 designs after averaging seeds, while Hard won on only three. These intervals bracket changes in the sample means. They do not identify a universal threshold.
+
+\hspace*{.11\linewidth}\includegraphics[width=.78\linewidth]{learning.pdf}
+\captionof{figure}{\textbf{Learning curves at 32 edits.} Mean RGB error over 75 trials per method, excluding the penalty. Plain fit training data best, but Soft had lower final validation error (0.0243 vs. 0.0262).}
+\vspace{8pt}
+
+\panel{before}{Original}\hfill
+\panel{after}{16 edits}\hfill
+\panel{PlainError}{Plain error}\hfill
+\panel{SoftError}{Soft error}\hfill
+\panel{HardError}{Hard error}
+\captionof{figure}{\textbf{Test error maps.} First moth, seed 11. Gray excludes training and validation sites. Dark blue, red and yellow mark per-pixel RGB MSE of 0, 0.10 and 0.20 or higher. The same scale applies to all three methods.}
+
+\sub{Conclusion and limits}
+At 16 edits, Soft improved global PSNR by 1.00 dB over Plain, yet its MSE on asymmetric sites was higher (0.0626 versus 0.0522). Hard raised it further to 0.0831. If preserving a distinctive marking matters most, global PSNR can favor the wrong method. These designs share a palette and block grid. Testing whole-block occlusion and varying the penalty on independent images would clarify how far the result extends.
+
+\vspace{2pt}
 {\large\sffamily\bfseries\color{ink}References\par}
 {\small
 [1] N. Rahaman et al. \href{https://proceedings.mlr.press/v97/rahaman19a.html}{On the Spectral Bias of Neural Networks}. ICML, pp. 5301--5310, 2019.\par

@@ -8,6 +8,7 @@ from PIL import Image
 from reportlab.pdfgen.canvas import Canvas
 from reportlab.lib.colors import HexColor
 from analysis import values, stats, adaptive
+from figures import extension_figures
 
 conditions = ('00','01','10','11')
 names = ('Symmetric, random','Symmetric, paired','Wink, random','Wink, paired')
@@ -74,9 +75,10 @@ if __name__ == '__main__':
                 (960,240),Image.Resampling.NEAREST).save('results/preview.png')
         plot(folder)
         tables(folder)
+        extension_figures(folder)
         source = folder/"AlienRepair.tex"
         tex = source.read_text()
-        for name in ("sweep","scores","selection"):
+        for name in ("sweep","scores","selection","extended"):
             tex = tex.replace(chr(92)+"input{"+name+".tex}",(folder/(name+".tex")).read_text().strip())
         source.write_text(tex)
         subprocess.run(['tectonic','--keep-logs','AlienRepair.tex'],cwd=folder,check=True)
